@@ -2290,6 +2290,20 @@ function adminProducts(){
 // ============ INIT ============
 window.addEventListener('hashchange', route);
 loadPublishedCatalog().then(()=>{ rebuildBrands(); route(); });
-</script>
-</body>
+
+const s1 = document.createElement('script');
+s1.src = 'https://jsdelivr.net';
+s1.onload = () => {
+  window.supabaseClient = window.supabase.createClient(
+    'https://supabase.co',
+    'sb_publishable_5LFryPtnRV2Tn7Wnlou6RA_uqdrWXYP'
+  );
+  console.log('Supabase connecté !');
+};
+document.head.appendChild(s1);
+      
+
+ </script>
+  </body>
+  
 </html>
