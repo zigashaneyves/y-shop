@@ -2290,34 +2290,54 @@ function adminProducts(){
 // ============ INIT ============
 window.addEventListener('hashchange', route);
 loadPublishedCatalog().then(()=>{ rebuildBrands(); route(); });
-  (function(){
+ (function(){
+  const URL = 'https://' + 'ucaqrjjpuckoqhaklpte.supabase.co/rest/v1/produits';
+  const KEY = 'sb_publishable_5LFryPtnRV2Tn7Wnlou6RA_uqdrWXYP';
+  const HEADERS = {
+    'apikey': KEY,
+    'Authorization': 'Bearer ' + KEY,
+    'Content-Type': 'application/json',
+    'Prefer': 'resolution=merge-duplicates'
+  };
+
+  // 1. Envoie automatiquement vers Supabase dès que tu ajoutes/modifies un produit
   const _set = localStorage.setItem.bind(localStorage);
   localStorage.setItem = function(k, v) {
     _set(k, v);
-    if ((k === 'yshop_custom_products' || k === 'yshop_overrides') && window.sb) {
-      window.sb.from('produits').upsert({
-        id: 1,
-        data: {
-          customProducts: JSON.parse(localStorage.getItem('yshop_custom_products') || '[]'),
-          overrides: JSON.parse(localStorage.getItem('yshop_overrides') || '{}')
+    if (k === 'yshop_custom_products' || k === 'yshop_overrides') {
+      fetch(URL + '?on_conflict=id', {
+        method: 'POST',
+        headers: HEADERS,
+        body: JSON.stringify({
+          id: 1,
+          data: {
+            customProducts: JSON.parse(localStorage.getItem('yshop_custom_products') || '[]'),
+            overrides: JSON.parse(localStorage.getItem('yshop_overrides') || '{}')
+          }
+        })
+      }).then(r => console.log('Sync Supabase OK:', r.status)).catch(e => console.error('Erreur Sync:', e));
+    }
+  };
+
+  // 2. Charge les produits depuis Supabase pour tous les visiteurs
+  fetch(URL + '?id=eq.1&select=data', { headers: HEADERS })
+    .then(r => r.json())
+    .then(rows => {
+      if (rows && rows[0] && rows[0].data) {
+        if (rows[0].data.customProducts) {
+          customProducts = rows[0].data.customProducts;
+          _set('yshop_custom_products', JSON.stringify(customProducts));
         }
-      });
-    }
-  };
-  const s = document.createElement('script');
-  s.src = 'https://jsdelivr.net';
-  s.onload = async () => {
-    window.sb = window.supabase.createClient('https://supabase.co', 'sb_publishable_5LFryPtnRV2Tn7Wnlou6RA_uqdrWXYP');
-    const { data } = await window.sb.from('produits').select('data').eq('id', 1).single();
-    if (data && data.data) {
-      if (data.data.customProducts) { customProducts = data.data.customProducts; _set('yshop_custom_products', JSON.stringify(customProducts)); }
-      if (data.data.overrides) { overrides = data.data.overrides; _set('yshop_overrides', JSON.stringify(overrides)); }
-      if (typeof rebuildBrands === 'function') rebuildBrands();
-      if (typeof route === 'function') route();
-    }
-  };
-  document.head.appendChild(s);
+        if (rows[0].data.overrides) {
+          overrides = rows[0].data.overrides;
+          _set('yshop_overrides', JSON.stringify(overrides));
+        }
+        if (typeof rebuildBrands === 'function') rebuildBrands();
+        if (typeof route === 'function') route();
+      }
+    }).catch(e => console.error('Erreur chargement:', e));
 })();
+
 
 </script>
 </body>
