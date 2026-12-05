@@ -658,21 +658,23 @@ const BRANDS = [...new Set(PRODUCTS.map(p=>p.brand))].map(name => ({
 const CATEGORIES = ['tshirt','pantalon','veste','chaussure'];
 
 // ============ ETAT ============
-let favorites = new Set(JSON.parse(localStorage.getItem('yshop_favs')||'[]'));
-let cart = JSON.parse(localStorage.getItem('yshop_cart')||'[]'); // {id, qty}
-let orders = JSON.parse(localStorage.getItem('yshop_orders')||'[]');
-let account = JSON.parse(localStorage.getItem('yshop_account')||'null');
-let adminUnlocked = false;
-let overrides = JSON.parse(localStorage.getItem('yshop_overrides')||'{}'); // id -> partial product overrides (admin edits) + status
-let customProducts = JSON.parse(localStorage.getItem('yshop_custom_products')||'[]'); // admin-added products
-let checkoutState = { step:1, info:{}, delivery:'kigali' };
+async function syncSupabase() {
+  if (!window.supabaseClient) return;
+  await window.supabaseClient.from('produits').upsert({
+    id: 1,
+    data: { customProducts, overrides }
+  });
+}
 
-function saveFavs(){ localStorage.setItem('yshop_favs', JSON.stringify([...favorites])); }
-function saveCart(){ localStorage.setItem('yshop_cart', JSON.stringify(cart)); }
-function saveOrders(){ localStorage.setItem('yshop_orders', JSON.stringify(orders)); }
-function saveAccount(){ localStorage.setItem('yshop_account', JSON.stringify(account)); }
-function saveOverrides(){ localStorage.setItem('yshop_overrides', JSON.stringify(overrides)); }
-function saveCustomProducts(){ localStorage.setItem('yshop_custom_products', JSON.stringify(customProducts)); }
+function saveOverrides(){
+  localStorage.setItem('yshop_overrides', JSON.stringify(overrides));
+  syncSupabase();
+}
+
+function saveCustomProducts(){
+  localStorage.setItem('yshop_custom_products', JSON.stringify(customProducts));
+  syncSupabase();
+}
 
 function allProducts(){
   const merged = PRODUCTS.map(p => overrides[p.id] ? {...p, ...overrides[p.id]} : p);
@@ -2293,17 +2295,31 @@ loadPublishedCatalog().then(()=>{ rebuildBrands(); route(); });
 
 const s1 = document.createElement('script');
 s1.src = 'https://jsdelivr.net';
-s1.onload = () => {
+s1.onload = async () => {
   window.supabaseClient = window.supabase.createClient(
     'https://supabase.co',
     'sb_publishable_5LFryPtnRV2Tn7Wnlou6RA_uqdrWXYP'
   );
-  console.log('Supabase connecté !');
+
+  // Récupère les produits enregistrés sur Supabase pour les afficher aux clients
+  const { data } = await window.supabaseClient
+    .from('produits')
+    .select('data')
+    .eq('id', 1)
+    .single();
+
+  if (data && data.data) {
+    if (data.data.customProducts) customProducts = data.data.customProducts;
+    if (data.data.overrides) overrides = data.data.overrides;
+    if (typeof rebuildBrands === 'function') rebuildBrands();
+    if (typeof route === 'function') route();
+  }
 };
 document.head.appendChild(s1);
-      
+
 
  </script>
+  
   </body>
   
 </html>
